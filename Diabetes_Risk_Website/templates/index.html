@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Diabetes Risk Check · BAU Machine Learning Project</title>
+  <link rel="icon" href="{{ url_for('static', filename='img/bau-logo-sm.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script type="importmap">
+    { "imports": { "three": "{{ url_for('static', filename='js/three.module.min.js') }}" } }
+  </script>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap header-row">
+    <a class="brand" href="#top" aria-label="Beirut Arab University — home">
+      <img src="{{ url_for('static', filename='img/bau-logo-sm.png') }}" alt="Beirut Arab University logo" width="37" height="50">
+      <span class="brand-text">
+        <strong>Beirut Arab University</strong>
+        <span>Machine Learning · Final Lab Project</span>
+      </span>
+    </a>
+    <nav class="header-nav" aria-label="Sections">
+      <a href="#check">Risk check</a>
+      <a href="#method">How it works</a>
+      <span class="model-tag mono">RF-200 · acc {{ '%.1f' % (meta.accuracy * 100) }}%</span>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- HERO -->
+  <section class="hero wrap">
+    <div class="hero-copy">
+      <p class="eyebrow mono">CDC BRFSS 2015 · Random Forest classifier</p>
+      <h1>Answer 21 health questions.<br>See your diabetes risk in a second.</h1>
+      <p class="lede">Your answers go to the Random Forest we tuned for this project. It was trained on
+        {{ '{:,}'.format(meta.n_train) }} U.S. survey respondents and tested on {{ '{:,}'.format(meta.n_test) }} it had never seen.
+        It returns a probability, not a diagnosis.</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#check">Start the questionnaire</a>
+        <a class="btn-link" href="#method">How the model was built →</a>
+      </div>
+      <dl class="hero-stats">
+        <div><dt>Accuracy</dt><dd>{{ '%.1f' % (meta.accuracy * 100) }}%</dd></div>
+        <div><dt>Cases caught (recall)</dt><dd>{{ '%.1f' % (meta.recall * 100) }}%</dd></div>
+        <div><dt>ROC-AUC</dt><dd>{{ '%.3f' % meta.roc_auc }}</dd></div>
+      </dl>
+    </div>
+
+    <figure class="scan" aria-label="Rotating 3D anatomy model">
+      <div class="scan-top mono"><span>SUBJECT 01</span><span>TRANSVERSE SCAN</span></div>
+      <div class="scan-stage" id="body3d" data-model="{{ url_for('static', filename='models/xbot.glb') }}">
+        <div class="callout" id="callout" aria-hidden="true">
+          <span class="callout-dot"></span>
+          <span class="callout-label mono"><b>PANCREAS</b><em id="callout-text">awaiting input</em></span>
+        </div>
+        <p class="scan-fallback" hidden>3D view unavailable in this browser.</p>
+      </div>
+      <figcaption class="scan-bottom mono"><span class="drag-hint">Drag to rotate</span><span class="hint-spacer"></span><span id="scan-y">Y 0.00</span></figcaption>
+    </figure>
+  </section>
+
+  <!-- QUESTIONNAIRE + RESULT -->
+  <section class="check" id="check">
+    <div class="wrap check-grid">
+      <form id="risk-form" class="questionnaire" novalidate>
+        <div class="form-head">
+          <h2>Your answers</h2>
+          <p>Every question comes from the CDC survey the model learned from. Fill in what applies, or load a sample:
+            <button type="button" class="text-btn" data-sample="low">lower-risk profile</button> ·
+            <button type="button" class="text-btn" data-sample="high">higher-risk profile</button></p>
+        </div>
+
+        <fieldset class="q-group">
+          <legend><span class="num mono">01</span>Body</legend>
+          <div class="q-body">
+            <div class="row-3">
+              <label class="field"><span>Height (cm)</span><input type="number" id="height" min="120" max="220" value="170" inputmode="decimal"></label>
+              <label class="field"><span>Weight (kg)</span><input type="number" id="weight" min="30" max="250" value="72" inputmode="decimal"></label>
+              <div class="field bmi-out"><span>BMI</span><output id="bmi-value">24.9</output><small id="bmi-class">healthy range</small></div>
+            </div>
+            <div class="row-2">
+              <div class="field"><span>Sex</span>
+                <div class="seg" role="radiogroup">
+                  <label><input type="radio" name="Sex" value="0" checked><span>Female</span></label>
+                  <label><input type="radio" name="Sex" value="1"><span>Male</span></label>
+                </div>
+              </div>
+              <label class="field"><span>Age</span>
+                <select name="Age">
+                  <option value="1">18–24</option><option value="2">25–29</option><option value="3">30–34</option>
+                  <option value="4">35–39</option><option value="5">40–44</option><option value="6" selected>45–49</option>
+                  <option value="7">50–54</option><option value="8">55–59</option><option value="9">60–64</option>
+                  <option value="10">65–69</option><option value="11">70–74</option><option value="12">75–79</option>
+                  <option value="13">80 or older</option>
+                </select>
+              </label>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="q-group">
+          <legend><span class="num mono">02</span>Medical history</legend>
+          <div class="q-body yn-list">
+            <div class="yn" data-name="HighBP"><p>Has a doctor ever told you that you have <b>high blood pressure</b>?</p></div>
+            <div class="yn" data-name="HighChol"><p>Has a doctor ever told you that you have <b>high cholesterol</b>?</p></div>
+            <div class="yn" data-name="CholCheck" data-default="1"><p>Have you had your cholesterol checked in the last 5 years?</p></div>
+            <div class="yn" data-name="Stroke"><p>Have you ever had a <b>stroke</b>?</p></div>
+            <div class="yn" data-name="HeartDiseaseorAttack"><p>Have you ever had coronary heart disease or a <b>heart attack</b>?</p></div>
+            <div class="yn" data-name="DiffWalk"><p>Do you have serious difficulty walking or climbing stairs?</p></div>
+          </div>
+        </fieldset>
+
+        <fieldset class="q-group">
+          <legend><span class="num mono">03</span>Daily habits</legend>
+          <div class="q-body yn-list">
+            <div class="yn" data-name="PhysActivity" data-default="1"><p>Any physical activity or exercise in the past 30 days, outside of work?</p></div>
+            <div class="yn" data-name="Fruits" data-default="1"><p>Do you eat fruit at least once a day?</p></div>
+            <div class="yn" data-name="Veggies" data-default="1"><p>Do you eat vegetables at least once a day?</p></div>
+            <div class="yn" data-name="Smoker"><p>Have you smoked at least 100 cigarettes in your entire life?</p></div>
+            <div class="yn" data-name="HvyAlcoholConsump"><p>Heavy drinking? <small>(more than 14 drinks a week for men, 7 for women)</small></p></div>
+          </div>
+        </fieldset>
+
+        <fieldset class="q-group">
+          <legend><span class="num mono">04</span>Health lately</legend>
+          <div class="q-body">
+            <div class="field"><span>In general, your health is…</span>
+              <div class="seg seg-5" role="radiogroup">
+                <label><input type="radio" name="GenHlth" value="1"><span>Excellent</span></label>
+                <label><input type="radio" name="GenHlth" value="2" checked><span>Very good</span></label>
+                <label><input type="radio" name="GenHlth" value="3"><span>Good</span></label>
+                <label><input type="radio" name="GenHlth" value="4"><span>Fair</span></label>
+                <label><input type="radio" name="GenHlth" value="5"><span>Poor</span></label>
+              </div>
+            </div>
+            <div class="row-2">
+              <label class="field range"><span class="range-head"><span>Days of poor <b>mental</b> health, last 30</span><output data-for="MentHlth">0</output></span>
+                <input type="range" name="MentHlth" min="0" max="30" value="0"></label>
+              <label class="field range"><span class="range-head"><span>Days of poor <b>physical</b> health, last 30</span><output data-for="PhysHlth">0</output></span>
+                <input type="range" name="PhysHlth" min="0" max="30" value="0"></label>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="q-group">
+          <legend><span class="num mono">05</span>Access &amp; background</legend>
+          <div class="q-body">
+            <div class="yn-list">
+              <div class="yn" data-name="AnyHealthcare" data-default="1"><p>Do you have any kind of health coverage or insurance?</p></div>
+              <div class="yn" data-name="NoDocbcCost"><p>In the past year, did you need a doctor but couldn't go because of the cost?</p></div>
+            </div>
+            <div class="row-2">
+              <label class="field"><span>Education</span>
+                <select name="Education">
+                  <option value="1">Never attended school</option><option value="2">Elementary (grades 1–8)</option>
+                  <option value="3">Some high school</option><option value="4">High school graduate</option>
+                  <option value="5">Some college or technical school</option><option value="6" selected>College graduate</option>
+                </select>
+              </label>
+              <label class="field"><span>Household income (per year, USD)</span>
+                <select name="Income">
+                  <option value="1">Less than $10,000</option><option value="2">$10,000–15,000</option>
+                  <option value="3">$15,000–20,000</option><option value="4">$20,000–25,000</option>
+                  <option value="5">$25,000–35,000</option><option value="6" selected>$35,000–50,000</option>
+                  <option value="7">$50,000–75,000</option><option value="8">$75,000 or more</option>
+                </select>
+              </label>
+            </div>
+          </div>
+        </fieldset>
+
+        <div class="form-foot">
+          <button type="submit" class="btn btn-primary btn-wide" id="predict-btn">Predict my risk</button>
+          <p class="form-error" id="form-error" role="alert" hidden></p>
+        </div>
+      </form>
+
+      <aside class="result" aria-live="polite">
+        <div class="result-card" id="result-empty">
+          <p class="result-kicker mono">RESULT</p>
+          <h3>No prediction yet</h3>
+          <p class="desc">Answer the questions and press <b>Predict my risk</b>. The model's estimate and the changes that would lower it most will appear here.</p>
+        </div>
+
+        <div class="result-card" id="result" hidden>
+          <p class="result-kicker mono">ESTIMATED PROBABILITY</p>
+          <p class="prob"><span id="prob-value">0</span><small>%</small></p>
+          <p class="verdict" id="verdict"></p>
+          <div class="meter" aria-hidden="true">
+            <div class="meter-track"><div class="meter-fill" id="meter-fill"></div><span class="meter-threshold"></span></div>
+            <div class="meter-scale mono"><span>0</span><span>50% threshold</span><span>100</span></div>
+          </div>
+          <p class="desc verdict-note" id="verdict-note"></p>
+
+          <div class="what-if" id="what-if">
+            <h4>What would lower it most</h4>
+            <ol id="what-if-list"></ol>
+            <p class="muted small" id="what-if-empty" hidden>None of the changeable answers would lower this estimate by more than one point.</p>
+          </div>
+        </div>
+
+        <p class="disclaimer">Educational project, not medical advice. If you're worried about diabetes, ask a doctor about a blood test (HbA1c or fasting glucose).</p>
+      </aside>
+    </div>
+  </section>
+
+  <!-- METHOD -->
+  <section class="method" id="method">
+    <div class="wrap method-grid">
+      <div class="method-intro">
+        <h2>How the model was built</h2>
+        <p>Six classic machine learning models were trained, cross-validated and tuned on the CDC's 2015 health survey. The best one runs behind this page.</p>
+      </div>
+      <ol class="steps">
+        <li><span class="num mono">01</span><div><h3>Data</h3><p>70,692 BRFSS 2015 respondents, balanced 50/50 between people with and without diabetes or prediabetes. 1,635 duplicate rows removed; 70/30 stratified train/test split.</p></div></li>
+        <li><span class="num mono">02</span><div><h3>Six models, 10-fold cross-validation</h3><p>Logistic Regression, Naive Bayes, KNN, Decision Tree, Random Forest and an RBF SVM, compared on accuracy, precision, recall, F1 and ROC-AUC.</p></div></li>
+        <li><span class="num mono">03</span><div><h3>Tuning</h3><p>GridSearchCV and validation curves. The default Decision Tree overfit (99.6% training vs 64.5% test accuracy); limiting its depth lifted it to 73.7%.</p></div></li>
+        <li><span class="num mono">04</span><div><h3>Best model</h3><p>Random Forest with 200 trees, max depth 14 and at least 5 samples per leaf.</p></div></li>
+      </ol>
+      <figure class="bars" aria-label="Test accuracy by model">
+        <figcaption>Test accuracy on {{ '{:,}'.format(meta.n_test) }} unseen respondents</figcaption>
+        <ul>
+          <li class="best"><span>Random Forest (tuned)</span><i style="--v:74.7"></i><b>74.7%</b></li>
+          <li><span>Logistic Regression</span><i style="--v:74.5"></i><b>74.5%</b></li>
+          <li><span>SVM (RBF)</span><i style="--v:74.4"></i><b>74.4%</b></li>
+          <li><span>Decision Tree (tuned)</span><i style="--v:73.7"></i><b>73.7%</b></li>
+          <li><span>KNN (tuned, k = 75)</span><i style="--v:73.4"></i><b>73.4%</b></li>
+          <li><span>Naive Bayes</span><i style="--v:71.6"></i><b>71.6%</b></li>
+        </ul>
+        <p class="bars-note mono">Axis starts at 60%</p>
+      </figure>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap footer-row">
+    <img src="{{ url_for('static', filename='img/bau-logo-sm.png') }}" alt="" width="26" height="35">
+    <p>Beirut Arab University · Machine Learning final lab project · Fawzi Rabah, 2026.<br>
+      Data: CDC Behavioral Risk Factor Surveillance System 2015, via Kaggle (Alex Teboul). 3D figure: X Bot by Mixamo. For education only.</p>
+  </div>
+</footer>
+
+<script type="module" src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
